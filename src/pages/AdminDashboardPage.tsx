@@ -25,13 +25,13 @@ import { CINEMATIC_EASE } from '../components/motion/MotionPrimitives.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useTheme } from '../context/ThemeContext.tsx';
 import { useToast } from '../context/ToastContext.tsx';
+import { ApiError } from '../services/api.ts';
 import {
-  ApiError,
   deleteEnquiry,
   fetchDashboardStats,
   fetchEnquiries,
   updateEnquiry,
-} from '../services/api.ts';
+} from '../services/adminApi.ts';
 import type {
   DashboardStats,
   EnquiryItem,

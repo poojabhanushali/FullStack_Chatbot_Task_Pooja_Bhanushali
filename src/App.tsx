@@ -1,12 +1,16 @@
 import { lazy, Suspense } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext.tsx';
 import { ThemeProvider } from './context/ThemeContext.tsx';
 import { ToastProvider } from './context/ToastContext.tsx';
 import { PublicLayout } from './components/PublicLayout.tsx';
-import { ProtectedAdminRoute } from './components/ProtectedAdminRoute.tsx';
 import { HomePage } from './pages/HomePage.tsx';
+
+const ProtectedAdminRoute = lazy(() =>
+  import('./components/ProtectedAdminRoute.tsx').then((m) => ({
+    default: m.ProtectedAdminRoute,
+  })),
+);
 
 const ServicesPage = lazy(() =>
   import('./pages/ServicesPage.tsx').then((m) => ({ default: m.ServicesPage })),
@@ -19,6 +23,11 @@ const ContactPage = lazy(() =>
 );
 const ChatPage = lazy(() =>
   import('./pages/ChatPage.tsx').then((m) => ({ default: m.ChatPage })),
+);
+const AdminAuthLayout = lazy(() =>
+  import('./components/AdminAuthLayout.tsx').then((m) => ({
+    default: m.AdminAuthLayout,
+  })),
 );
 const AdminLoginPage = lazy(() =>
   import('./pages/AdminLoginPage.tsx').then((m) => ({
@@ -48,18 +57,18 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <ThemeProvider>
         <ToastProvider>
-          <AuthProvider>
-            <BrowserRouter>
-              <Suspense fallback={<PageLoadingFallback />}>
-                <Routes>
-                  <Route element={<PublicLayout />}>
-                    <Route path="/" element={<HomePage />} />
-                    <Route path="/services" element={<ServicesPage />} />
-                    <Route path="/courses" element={<CoursesPage />} />
-                    <Route path="/chat" element={<ChatPage />} />
-                    <Route path="/contact" element={<ContactPage />} />
-                  </Route>
+          <BrowserRouter>
+            <Suspense fallback={<PageLoadingFallback />}>
+              <Routes>
+                <Route element={<PublicLayout />}>
+                  <Route path="/" element={<HomePage />} />
+                  <Route path="/services" element={<ServicesPage />} />
+                  <Route path="/courses" element={<CoursesPage />} />
+                  <Route path="/chat" element={<ChatPage />} />
+                  <Route path="/contact" element={<ContactPage />} />
+                </Route>
 
+                <Route element={<AdminAuthLayout />}>
                   <Route path="/admin/login" element={<AdminLoginPage />} />
                   <Route
                     path="/admin"
@@ -69,12 +78,12 @@ export default function App() {
                       </ProtectedAdminRoute>
                     }
                   />
+                </Route>
 
-                  <Route path="*" element={<Navigate to="/" replace />} />
-                </Routes>
-              </Suspense>
-            </BrowserRouter>
-          </AuthProvider>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
         </ToastProvider>
       </ThemeProvider>
     </MotionConfig>

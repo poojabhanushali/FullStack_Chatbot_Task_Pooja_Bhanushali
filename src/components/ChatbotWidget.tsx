@@ -250,7 +250,7 @@ export function ChatbotPanel({ variant, onClose }: ChatbotPanelProps) {
               >
                 {msg.text}
               </div>
-              <span className="mt-1.5 font-mono text-[10px] text-slate-400 tabular-nums dark:text-slate-500">
+              <span className="mt-1.5 font-mono text-[10px] text-slate-600 tabular-nums dark:text-slate-400">
                 {msg.sender === 'user' ? 'You' : 'Assistant'} · {msg.timestamp}
               </span>
 
@@ -415,8 +415,8 @@ export function FloatingChatbotWidget() {
         aria-expanded={open}
         aria-label={
           open
-            ? 'Close DroneTV support assistant'
-            : 'Open DroneTV support assistant'
+            ? 'Close Support Chat'
+            : 'Open Support Chat'
         }
         className="inline-flex h-12 items-center gap-2.5 rounded-full border border-white/15 bg-[#050914] px-5 text-sm font-semibold text-white shadow-[0_12px_36px_-8px_rgba(11,95,255,0.55)] transition-colors hover:border-[#22D3EE]/60 hover:bg-[#0B1120] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#22D3EE]"
       >

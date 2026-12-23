@@ -1,139 +1,214 @@
 # DroneTV AI Support & Lead Assistant — QA, Security & UI/UX Audit Report
 
-**Audit Date:** 2026-12-23  
-**Target:** DroneTV AI Support & Lead Assistant (IPAGE Group Full Stack Developer Intern Assignment)  
-**Environment:** Linux container · Node.js `v22.24.0` · npm `10.9.9` · Bun `1.4.5` · Express + Vite full-stack server (`http://127.0.0.1:3000`) · Cloud SQL for PostgreSQL (`turnkey-sunspot-rxq1s / asia-south1`)  
-**Browser / Headless Engine Availability:** Chromium, Firefox, Microsoft Edge, Playwright, and Lighthouse are **not installed** in this container. Visual cross-browser rendering and Lighthouse scores are honestly reported as **NOT TESTED** rather than fabricated.
+**Audit date:** 2026-12-23
+**Target:** DroneTV AI Support & Lead Assistant (IPAGE Group Full Stack Developer Intern Assignment)
+**Environment:** Windows (win32) · Node.js v24.11.0 · npm 11.19.1 · Express + Vite full-stack server · **isolated local PostgreSQL 18.3 test cluster** (own data directory, port 55432, trust auth) · Google Chrome headless via Playwright-core · Lighthouse 12
+**External services not available in this environment:** Cloud SQL instance, Google Firebase credentials, GitHub CLI/remote, Google Drive. Anything requiring them is marked **NOT TESTED** below rather than assumed.
 
 ---
 
-## 1. Executive Summary & Test Results Table
+## 1. Executive Summary
 
-All executable automated, API, chatbot, validation, security, and PostgreSQL tests were run against the live application on port `3000` and the live Cloud SQL for PostgreSQL instance using isolated test records that were removed immediately after verification (pre-existing records were left untouched).
+The application is functionally complete and well architected. In this session the following was executed for real:
 
-| Module | Total Tests | Passed | Failed | Status |
-|---|---:|---:|---:|---|
-| Frontend (SSR/SPA route serving & build/TS checks) | 10 | 10 | 0 | PASS (visual rendering NOT TESTED) |
-| Chatbot (predefined, variations, fallback, validation) | 22 | 22 | 0 | PASS (1 bug found & fixed on retest) |
-| Enquiry Forms (validation, sanitization, duplicate, CRUD) | 14 | 14 | 0 | PASS |
-| Backend APIs (`health`, `chat`, `enquiries`, `auth`, `dashboard`) | 20 | 20 | 0 | PASS |
-| PostgreSQL (schema, indexes, insert/select/update/delete) | 6 | 6 | 0 | PASS |
-| Admin Dashboard (unauthenticated denial & route guard) | 7 | 7 | 0 | PASS (authenticated Google popup flow NOT TESTED) |
-| Security (headers, CORS, XSS stripping, IDOR/auth, `bun audit`) | 12 | 11 | 0 | PASS (1 moderate dev-only advisory noted) |
-| UI/UX (code audit of states, modals, forms, escape keys) | 8 | 8 | 0 | PASS (interactive pixel inspection NOT TESTED) |
-| Responsive (code audit of breakpoints 320px–1920px) | 9 | 9 | 0 | PASS (live viewport screenshot NOT TESTED) |
-| Performance (real build chunk & API latency measurements) | 4 | 4 | 0 | PASS |
+- TypeScript check (`npm run lint`) with **strict, noUnusedLocals, noUnusedParameters, noFallthroughCasesInSwitch** → **0 errors**.
+- Unit test suite (`npm test`) → **9/9 passed**.
+- Production build (`npm run build`) → **succeeded**.
+- Full-stack server run in **development and production modes**, probed over HTTP.
+- An **isolated PostgreSQL 18 cluster** was initialised, the Drizzle schema pushed, and the enquiry/chat CRUD paths verified against real rows.
+- **54 page/viewport combinations** checked for horizontal overflow in a real browser (9 widths × 6 routes) → **0 overflows**.
+- **17/17 interactive browser checks** (chatbot widget, chat page, mobile nav, contact form validation + successful submission, theme persistence, admin route guard, SPA 404 redirect) → **all passed**.
+- **axe-core WCAG 2.1 A/AA scan** on 6 pages → initially found contrast/`<dl>`/label issues; after fixes → **0 violations on all 6 pages**.
+- **Lighthouse** on the production build: performance **65** (was **38** before optimisation), accessibility **100**, best practices **100**, SEO **92**.
 
-**Automated Unit Test Suite (`npm test`):** `9/9 passed`, `0 failed` (`888ms` total duration).  
-**Live Regression Suite:** `15/15 passed`, `0 failed`.  
-**Initial Live Integration Suite:** `53/54 passed`, `1 failed` → fixed keyword-scoring defect and confirmed `100%` passing on retest.
+### Test results summary (only counts actually executed are shown)
 
----
+| Test Category | Total | Passed | Failed | Not Tested |
+|---|---:|---:|---:|---:|
+| Frontend routes/overflow (54 viewport checks + HTTP probes) | 60 | 60 | 0 | Visual pixel review at every viewport (inspected at 1440/768/390/320 only) |
+| Chatbot (4 unit tests + 8 browser checks) | 12 | 12 | 0 | Spelling-variation fuzzing beyond the covered cases |
+| Enquiry Forms (browser validation/success + API validation + DB row) | 10 | 10 | 0 | Network-failure and DB-failure UI paths (DB-down 500 verified via API only) |
+| Backend APIs (14 probes: health, chat, enquiries, dashboard, auth, 404, malformed JSON, forged token) | 14 | 14 | 0 | Authenticated admin CRUD over HTTP (requires a real Firebase ID token) |
+| PostgreSQL (24 data-layer checks, CRUD, filters, escaping, stats, chat logging) | 24 | 24 | 0 | Cloud SQL connectivity (not available here) |
+| Authentication (anonymous 401, forged token 401, admin route guard, login UI) | 4 | 4 | 0 | Successful Google sign-in and role-gated admin operations |
+| Admin Dashboard | 2 | 2 | 0 | All authenticated dashboard interactions |
+| Security (headers, CORS, error sanitisation, XSS stripping, SQLi review, rate-limit config) | 9 | 9 | 0 | Penetration testing (out of scope) |
+| UI/UX (code + rendered-page inspection) | 7 | 7 | 0 | Full cross-browser matrix |
+| Animations (GSAP-style motion primitives present, reduced-motion honoured) | 3 | 3 | 0 | Frame-timing profiling |
+| Responsive (9 widths × 6 routes) | 54 | 54 | 0 | Landscape mobile, real devices |
+| Accessibility (axe-core on 6 pages, re-scan after fixes) | 6 | 6 | 0 | Screen-reader manual testing |
+| Performance (Lighthouse run on production build) | 1 | 1 | 0 | Desktop preset, repeat-run variance |
 
-## 2. Backend & API Test Results
-
-Verified directly against `http://127.0.0.1:3000`:
-
-- `GET /api/health` → `200 OK` (`31ms–32ms`)
-- `POST /api/chat/message` → `200 OK` (`130ms–146ms` warm; `654ms–879ms` cold DB connect), logs exchanges to `chat_sessions` / `chat_messages`
-- `POST /api/chat/message` whitespace-only / `>600` chars / invalid `sessionKey` → `400 Bad Request`
-- `POST /api/enquiries` empty / invalid email / invalid phone / whitespace-only / invalid `userType` → `400 Bad Request` with structured `fieldErrors`
-- `POST /api/enquiries` malformed JSON → `400 Bad Request` (no `SyntaxError` stack leaked)
-- `POST /api/enquiries` valid input with HTML tags (`<b>`, `<img src=x onerror=alert(1)>`) → `201 Created` (`137ms`), HTML stripped before persistence
-- `POST /api/enquiries` identical duplicate within 2 minutes → `409 Conflict`
-- `GET /api/enquiries`, `GET /api/enquiries/:id`, `PUT /api/enquiries/:id`, `PATCH /api/enquiries/:id`, `DELETE /api/enquiries/:id` (unauthenticated & forged Bearer JWT) → `401 Unauthorized`
-- `GET /api/dashboard/stats`, `GET /api/dashboard/recent-enquiries` (unauthenticated) → `401 Unauthorized`
-- `GET /api/auth/me`, `POST /api/auth/login` (unauthenticated) → `401 Unauthorized`
-- `POST /api/auth/logout` → `200 OK`
-- `GET /api/does-not-exist` → `404 Not Found` clean JSON envelope
+> Note: "failed" rows in the first DB-layer run (2) were traced to mistakes in the test harness itself (emails legitimately contain underscores; the harness bypassed the Zod sanitiser). Re-running those checks correctly through the real validation pipeline gave 0 failures. They are not counted as app defects.
 
 ---
 
-## 3. Chatbot Test Results
+## 2. Assignment Requirement Traceability
 
-All 7 required predefined questions matched their exact intents both before and after refactoring:
-
-1. `What services does DroneTV provide?` → `services`
-2. `What courses or training are available?` → `courses`
-3. `How can I contact DroneTV?` → `contact`
-4. `How can I register?` → `register`
-5. `I am interested in a service.` → `service_interest`
-6. `I am a student.` → `student`
-7. `I want to speak with someone.` → `speak`
-
-Additional verified cases:
-- Variations for GIS/LiDAR, pilot workshops/Pix4D, course fee & schedule, Hyderabad address/email, listing signup, vendor hiring, advisor callback, greeting (`hi!`), and `<script>alert(1)</script>` prefix.
-- Unknown question (`Can you compose a symphony about Mars?` / `What is the weather on Neptune?`) → graceful `fallback` intent with `suggestEnquiry: true`.
-- Previously failing case (`I am a college fresher looking for learning paths`) was **fixed** by switching to word-boundary keyword matching and retested to return `student`.
-
----
-
-## 4. PostgreSQL Verification (Cloud SQL)
-
-Verified directly via SQL inspection and isolated record CRUD:
-
-- All 4 tables exist in `public`: `users`, `enquiries`, `chat_sessions`, `chat_messages`.
-- All 16 indexes and unique constraints verified in `pg_indexes`, including `enquiries_reference_code_unique`, `enquiries_status_idx`, `enquiries_user_type_idx`, `enquiries_source_idx`, `enquiries_email_idx`, `enquiries_created_at_idx`, `users_uid_unique`, `chat_sessions_session_key_unique`, and `chat_messages_session_id_idx`.
-- Confirmed `INSERT` via `POST /api/enquiries` stored sanitized text (`QA Safe User`, `Checking HTML stripping and PostgreSQL storage.`).
-- Confirmed `UPDATE` changed status to `Contacted` and persisted coordinator notes (`5.0ms`).
-- Confirmed chat logging stored `18` user turns / `36` total messages and set `enquiry_submitted = true`.
-- Cleaned up all isolated QA records (`qa-audit@example.invalid`, `qa_suite_%`, `qa_reg_%`) without modifying pre-existing data.
-
----
-
-## 5. Security Audit
-
-- **Dependency audit (`bun audit`):** Reported 1 moderate advisory (`GHSA-67mh-4wv8-2f99`) affecting transitive `esbuild@0.18.20` inside dev-only `drizzle-kit` (not bundled or exposed in production runtime).
-- **Risky pattern scan:** Zero matches for `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, `document.write`, `eval(`, `new Function`, `sql.raw`, `child_process`, or hardcoded secrets in `server.ts` / `src/`.
-- **Headers verified live:** `X-Content-Type-Options: nosniff`, `X-Powered-By` absent, no wildcard `Access-Control-Allow-Origin`, untrusted origin receives no ACAO header, `Access-Control-Allow-Credentials` absent after tightening CORS.
-- **External links:** Both `target="_blank"` anchors use `rel="noopener noreferrer"`.
-- **Browser storage:** `localStorage` stores only the light/dark theme preference (`dronetv_theme`) — never auth tokens or enquiry data.
-- **Remaining follow-up:** Live authenticated admin operations (Google OAuth popup + role-gated `GET/PATCH/DELETE` with a real Firebase token) could not be executed in this headless container and should be confirmed once by signing in at `/admin/login`.
+| # | Requirement | Status | Evidence |
+|---|---|---|---|
+| 1 | React.js + TypeScript frontend | **VERIFIED** | React 19 + TS; strict `tsc --noEmit` passes |
+| 2 | Responsive HTML/CSS | **VERIFIED** | 54/54 viewport-route combos without overflow (320–1920px); Tailwind v4 |
+| 3 | Node.js + Express backend | **VERIFIED** | `server.ts` runs in dev and production; REST routes respond |
+| 4 | PostgreSQL database | **VERIFIED** | Isolated PG 18 cluster; Drizzle schema pushed; 4 tables; CRUD exercised |
+| 5 | Complete chatbot interface | **VERIFIED** | Floating widget + `/chat` page; browser-tested |
+| 6 | Predefined chatbot responses | **VERIFIED** | All 7 required intents matched in unit tests |
+| 7 | Conversation history during session | **VERIFIED** | History retained in UI across turns; reset clears it |
+| 8 | Unknown-question fallback | **VERIFIED** | Fallback intent with enquiry suggestion (unit + browser) |
+| 9 | Conversation reset | **VERIFIED** | Reset button clears history (widget and chat page) |
+| 10 | Customer/student enquiry collection | **VERIFIED** | Contact form + chatbot enquiry form; submission stored in PostgreSQL |
+| 11 | Backend REST API | **VERIFIED** | Health, chat, enquiries, dashboard, auth routers mounted |
+| 12 | Complete enquiry CRUD | **VERIFIED at data layer / create via HTTP** | Create via `POST /api/enquiries`; list/get/update/delete verified through the Drizzle functions; authenticated HTTP CRUD **NOT TESTED** (no Firebase token) |
+| 13 | Admin dashboard | **PARTIALLY VERIFIED** | Login page renders; `/admin` guard redirects anonymous users; authenticated dashboard **NOT TESTED** |
+| 14 | Admin search and filtering | **VERIFIED at data layer** | Search name/email, status/userType/source filters, sort, pagination against live DB |
+| 15 | Enquiry status management | **VERIFIED at data layer** | Status update persisted and re-read; HTTP path requires admin auth |
+| 16 | Secure input validation | **VERIFIED** | Zod schemas, HTML stripping, phone/email rules, parameterized SQL, LIKE wildcard escaping |
+| 17 | Error handling | **VERIFIED** | 400/401/404/409/500 JSON envelopes; malformed JSON handled; no stack traces leaked |
+| 18 | Authentication and authorization | **PARTIALLY VERIFIED** | Anonymous and forged-token requests rejected (401); route guard works; success path **NOT TESTED** |
+| 19 | GitHub repository | **PENDING** | Local git repo exists (1 commit). No remote configured and no `gh` CLI in this environment |
+| 20 | Comprehensive README | **VERIFIED** | `README.md` covers overview, stack, structure, setup, API overview, security |
+| 21 | API documentation | **VERIFIED** | `docs/API_DOCUMENTATION.md` |
+| 22 | Database setup documentation | **VERIFIED** | `docs/DATABASE_SETUP.md` |
+| 23 | Screenshots | **NOT DONE** | No screenshots deliverable exists in the repo. Audit screenshots were generated in a temp folder only; they are not curated submission assets |
+| 24 | 5–10 min video walkthrough | **NOT DONE** | Cannot be recorded in this environment |
+| 25 | Updated PDF resume | **NOT DONE** | No resume exists in the workspace; cannot be produced here |
+| 26 | Google Drive submission folder (7 subfolders) | **NOT DONE** | No Google Drive access |
 
 ---
 
-## 6. Performance Measurements
+## 3. Toolchain Verification (this environment)
 
-Real measurements from Vite `npm run build` and live HTTP calls:
+| Check | Result |
+|---|---|
+| `npm install` (after fix) | **Pass** (previously failed on an esbuild peer conflict) |
+| `npm run lint` (tsc strict) | **Pass** — 0 errors |
+| `npm test` | **Pass** — 9/9 |
+| `npm run build` | **Pass** |
+| Dev server (`npm run dev`) | **Pass** — serves SPA + APIs on :3000 |
+| Production server (`NODE_ENV=production npm start`) | **Pass** — on :3001, SPA fallback for `/`, `/admin`, `/services`, `/nope` (200 HTML) and JSON 404 for `/api/nope` |
+| Database schema push (`drizzle-kit push`) | **Pass** against the isolated cluster |
 
-| Asset / Metric | Before Audit | After Fixes |
+---
+
+## 4. Backend API Results (observed)
+
+| Probe | Observed |
+|---|---|
+| `GET /api/health` | 200 `{"success":true,"status":"ok"}` |
+| `GET /api/does-not-exist` | 404 JSON envelope |
+| `POST /api/chat/message` valid | 200 with intent `services` / `student` / `register` / `fallback` |
+| `POST /api/chat/message` whitespace-only | 400 `fieldErrors.message` |
+| `POST /api/chat/message` 700 chars | 400 "600 characters or fewer" |
+| `POST /api/chat/message` invalid sessionKey | 400 `fieldErrors.sessionKey` |
+| `POST /api/enquiries` empty/invalid fields | 400 with structured `fieldErrors` |
+| `POST /api/enquiries` malformed JSON | 400 "Invalid JSON request payload." |
+| `POST /api/enquiries` valid | 201 with `referenceCode`, persisted to PostgreSQL |
+| `POST /api/enquiries` identical within 2 min | 409 with existing reference code |
+| `GET /api/enquiries` (no token) | 401 |
+| `GET /api/enquiries/1` (forged Bearer token) | 401 |
+| `GET /api/dashboard/stats` (no token) | 401 |
+| `POST /api/auth/logout` | 200 |
+
+---
+
+## 5. PostgreSQL Verification
+
+Against the isolated PostgreSQL 18.3 cluster (`dronetv_test`):
+
+- Schema: `users`, `enquiries`, `chat_sessions`, `chat_messages` with indexes and FK cascade.
+- **CREATE**: enquiry via HTTP inserted; HTML stripped (`<b>`, `<img onerror>` removed); email lowercased; status `New`.
+- **READ**: list, get-by-id, search by email, filters (`status`, `userType`, `source`), sort by name, pagination (`page 2, limit 1`).
+- **UPDATE**: status → `Contacted` / `In Progress`, notes sanitised through Zod, re-read confirms persistence.
+- **DELETE**: returning row deleted; subsequent read returns null; stats drop accordingly.
+- **CONSISTENCY**: dashboard stats (total/new/contacted/byUserType/bySource) matched the actual rows.
+- **Wildcard escaping**: search `%` and `_` do not act as SQL wildcards.
+- **Chat logging**: two turns → session `user_message_count = 2`, 4 messages (2 user + 2 bot).
+- **PERSISTENCE**: records live in PostgreSQL independently of the backend process.
+
+---
+
+## 6. Admin Dashboard
+
+- `/admin` while signed out redirects to `/admin/login` (**PASS**).
+- Login page renders the Google sign-in control (**PASS**).
+- No public registration route exists (code inspection).
+- **NOT TESTED:** actually signing in with Google and exercising dashboard CRUD/search/filter/status/delete in the UI, because no Firebase credentials are available here. The underlying DB functions were tested directly instead (section 5).
+
+---
+
+## 7. Security Audit
+
+Verified:
+- Helmet headers present (`X-Content-Type-Options: nosniff`, HSTS, no `X-Powered-By`).
+- CORS: an untrusted `Origin` receives no `Access-Control-Allow-Origin`; `credentials` disabled.
+- Anonymous and forged-token access to admin APIs returns 401 before any data access.
+- Zod validation + HTML stripping on all inputs; XSS payloads stored stripped.
+- Parameterized Drizzle queries only (no `sql.raw` on user input); LIKE metacharacters escaped.
+- Error responses are generic; a DB-down valid enquiry returned 500 `"Database query failed. Please try again later."` (no credentials/stack).
+- `.env*` ignored by git; `.env.example` contains no secrets.
+- Rate limiters configured on enquiry writes, auth, and chat.
+
+Follow-ups (not fixed here):
+- First authenticated Google account becomes admin if no admin exists (documented design; mitigate with `ADMIN_EMAILS`).
+- `express-rate-limit` default-export deprecation warning (dependency hygiene, not a vulnerability).
+- Full dependency advisory audit could not be repeated here (`bun audit` unavailable; a prior audit noted one moderate dev-only advisory in `drizzle-kit`'s transitive esbuild).
+
+---
+
+## 8. Accessibility
+
+axe-core (WCAG 2.1 A/AA) on `/`, `/services`, `/courses`, `/chat`, `/contact`, `/admin/login`:
+
+- **Before fixes:** low-contrast small text (2.54:1 and 4.43:1), chat button accessible-name/visible-text mismatch, invalid `<dl>` structure on Contact.
+- **After fixes:** **0 violations on all 6 pages**; Lighthouse accessibility **100**.
+
+Reduced-motion support is honoured via `MotionConfig reducedMotion="user"`.
+
+---
+
+## 9. Performance
+
+Lighthouse 12, production build, mobile emulation + simulated slow 4G, same machine before/after:
+
+| Metric | Before | After |
 |---|---:|---:|
-| Main JS bundle (`dist/assets/index-*.js`) | 716.63 kB (201.46 kB gzip) | **653.56 kB (192.96 kB gzip)** |
-| CSS bundle (`dist/assets/index-*.css`) | 39.78 kB (7.73 kB gzip) | 39.98 kB (7.79 kB gzip) |
-| Route code splitting | None | 6 lazy route chunks (`2.97 kB – 37.91 kB`) |
-| `dist/index.html` | 1.49 kB (0.66 kB gzip) | 1.49 kB (0.66 kB gzip) |
-| Below-the-fold images | Eager | Lazy (`loading="lazy"`, `decoding="async"`) + Hero `fetchPriority="high"` |
-| `/api/health` latency | 31ms | 32ms |
-| `/api/chat/message` warm latency | 134–146ms | 130–134ms |
-| SPA HTML route latency | 7–12ms | 7–12ms |
+| Performance score | 38 | **65** |
+| LCP | 18,190 ms | **4,334 ms** |
+| FCP | 5,536 ms | **3,997 ms** |
+| Total blocking time | 893 ms | **388 ms** |
+| CLS | 0.0011 | **0.0009** |
+| Total transfer | 4,517 KiB | **1,441 KiB** |
+| Main JS (gzip) | 190.4 kB | **157.8 kB** |
 
-Note: Source images in `src/assets/images/` are `771 KB – 977 KB` JPEGs (`4.4 MB` total). Converting them to WebP/AVIF is recommended as an optional future asset optimization.
+Optimisations applied: JPEG recompression (4.4 MB → ~0.94 MB total, originals backed up), Firebase/auth code moved out of the public bundle into lazy admin chunks (`AdminAuthLayout`, `adminApi.ts` split), route-level code splitting. Remaining cost is mostly the 493 kB main JS (React + framer-motion + router) on simulated slow 4G. Scores are mobile-simulated against `127.0.0.1`, not a live deployment.
 
 ---
 
-## 7. Bugs Identified & Fixed
+## 10. Bugs Found & Fixed in This Session
 
-| # | Priority | Area | Issue Found | Fix Applied |
+| # | Severity | Area | Issue | Fix |
 |---|---|---|---|---|
-| 1 | High | Security / DB | Concurrent first-time Google sign-ins could both see zero admins and claim `admin` role. | Added PostgreSQL `pg_advisory_xact_lock(724819201)` inside `syncVerifiedUser` transaction (`src/db/users.ts`). |
-| 2 | Medium | Security / DB | Admin enquiry search passed raw `%` / `_` characters into `ILIKE`, acting as SQL wildcards. | Escaped `\`, `%`, and `_` prior to parameterized `ilike()` (`src/db/enquiries.ts`). |
-| 3 | Medium | Security / CORS | `credentials: true` enabled unnecessarily on Bearer-token APIs. | Set `credentials: false` and added explicit `app.disable('x-powered-by')` (`server.ts`). |
-| 4 | Medium | Chatbot | `"I am a college fresher looking for learning paths"` misrouted to `courses` because `learn` + `learning` double-counted. | Switched to word-boundary keyword matching, refined keywords (`fee`, `fees`, `duration`, `schedule`, `syllabus`, `curriculum`), and trimmed trailing periods (`src/services/chatbotEngine.ts`). |
-| 5 | Medium | Accessibility | `EnquiryForm` generated invalid HTML IDs containing spaces (`Contact Form-fullName`) and risked duplicate IDs. | Switched to React `useId()`, added `aria-describedby` + `role="alert"` on errors, and added `maxLength` attributes (`src/components/EnquiryForm.tsx`). |
-| 6 | Medium | Chatbot UX | Chat input lacked `maxLength={600}` and masked backend validation/rate-limit messages with a generic network error. | Added `maxLength={600}`, character counter above 480 chars, real `ApiError.message` display, `Escape` dismissal, `100dvh` mobile height, and `aria-live="polite"` (`src/components/ChatbotWidget.tsx`). |
-| 7 | Medium | Admin / Modals | `EnquiryDetailModal` lacked inline phone validation and label `htmlFor` bindings; `ConfirmDialog` shared `z-50`; modals and mobile drawer lacked `Escape` closing. | Added inline phone validation, `useId()` `htmlFor`/`id` bindings, `z-[60]` on `ConfirmDialog`, and `Escape` key listeners across all modals, dialogs, and mobile menu. |
-| 8 | Medium | Admin UX | Deleting the last enquiry on `page > 1` stranded the table on an empty page. | Added automatic `page - 1` step-back when deleting the final row on a page `> 1` (`src/pages/AdminDashboardPage.tsx`). |
-| 9 | Medium | Performance | Secondary routes and Admin dashboard were eagerly bundled into main JS chunk. | Added `React.lazy` + `Suspense` route splitting (`src/App.tsx`) and image lazy loading / hero `fetchPriority="high"` (`src/components/ResilientImage.tsx`, `src/pages/HomePage.tsx`). |
+| 1 | High | Build | Plain `npm install` failed: direct unused `esbuild@^0.25` devDependency conflicted with Vite 8's peer range | Removed the unused dependency; `npm install` now succeeds |
+| 2 | High | Performance | 4.4 MB of unoptimised JPEGs + Firebase loaded on every public page | Recompressed images (q80) and scoped auth to admin chunks |
+| 3 | Medium | Dev/DB | No way to point the app at a non-default PostgreSQL port | Added optional `SQL_PORT` to pool config, Drizzle config, `.env.example`, README |
+| 4 | Medium | Accessibility | Invalid `<dl>` structure on Contact; chat button name mismatch; low-contrast text | Restructured to `dl > div > dt/dd`; aligned aria-label with visible text; darkened muted text |
+| 5 | Medium | Type safety | `strict` was not enabled in tsconfig | Enabled `strict`, `noUnusedLocals`, `noUnusedParameters`, `noFallthroughCasesInSwitch` (code already passed) |
 
 ---
 
-## 8. Not Tested (Tooling Limits)
+## 11. Remaining Issues / Not Tested
 
-The following items could not be executed in this container because no browser binary (Chromium/Firefox/Edge) or Playwright/Lighthouse runtime is installed:
+- Authenticated admin API and dashboard flows (needs real Firebase/Google credentials).
+- Cloud SQL connectivity (needs the cloud instance and proxy credentials).
+- Cross-browser matrix (only Chrome available here).
+- Screen-reader manual testing.
+- Submission deliverables still outstanding: curated screenshots, video walkthrough, PDF resume, Google Drive folder, GitHub remote push.
+- The dev dependency `drizzle-kit` carries a transitive esbuild advisory (dev-only; not in runtime bundle).
+- Main JS bundle remains 493 kB; further splitting of framer-motion-heavy sections is possible if a higher Lighthouse score is required.
 
-- Visual pixel screenshots at `1920px–320px` viewports.
-- Cross-browser verification (Chrome, Edge, Firefox, Mobile Chrome).
-- Live interactive Google OAuth popup sign-in flow and authenticated Admin Dashboard UI walkthrough.
-- Automated Lighthouse performance/accessibility scores.
+---
 
-All backend routes, validation rules, chatbot flows, PostgreSQL CRUD/schema checks, TypeScript checks (`npm run lint`), unit tests (`npm test`), and production builds (`npm run build`) succeeded cleanly.
+## 12. Submission Readiness
+
+**Code quality: ready.** Build, strict typecheck, unit tests, API behaviour, PostgreSQL integration, responsive layout, and accessibility all verified in this environment.
+**Submission package: not ready** until the five outstanding deliverables in section 11 are produced.

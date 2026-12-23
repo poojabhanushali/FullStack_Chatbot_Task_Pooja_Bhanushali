@@ -90,6 +90,7 @@ Copy `.env.example` and configure your environment (never commit secrets):
 
 - `APP_URL` — Public base URL of the app (used for CORS allowlist).
 - `SQL_HOST` — PostgreSQL host or Cloud SQL Auth Proxy Unix socket path.
+- `SQL_PORT` — Optional PostgreSQL port when not using the default `5432`.
 - `SQL_USER` — Application database user (read/write).
 - `SQL_PASSWORD` — Application database password.
 - `SQL_DB_NAME` — PostgreSQL database name.

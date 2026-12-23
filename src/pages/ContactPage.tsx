@@ -79,59 +79,53 @@ export function ContactPage() {
                 </motion.p>
 
                 <dl className="mt-10 divide-y divide-white/10 border-t border-b border-white/10 text-sm">
-                  <div className="flex items-start gap-4 py-5">
+                  <div className="grid grid-cols-[auto_1fr] items-start gap-x-4 py-5">
                     <Mail
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]"
+                      className="row-span-2 mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]"
                       aria-hidden="true"
                     />
-                    <div className="min-w-0">
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">
-                        Email
-                      </dt>
-                      <dd className="mt-1">
-                        <a
-                          href={`mailto:${COMPANY_INFO.email}`}
-                          className="font-medium text-white hover:text-[#22D3EE] transition-colors break-all"
-                        >
-                          {COMPANY_INFO.email}
-                        </a>
-                      </dd>
-                    </div>
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">
+                      Email
+                    </dt>
+                    <dd className="mt-1 min-w-0 break-all">
+                      <a
+                        href={`mailto:${COMPANY_INFO.email}`}
+                        className="font-medium text-white hover:text-[#22D3EE] transition-colors"
+                      >
+                        {COMPANY_INFO.email}
+                      </a>
+                    </dd>
                   </div>
 
-                  <div className="flex items-start gap-4 py-5">
+                  <div className="grid grid-cols-[auto_1fr] items-start gap-x-4 py-5">
                     <Phone
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]"
+                      className="row-span-2 mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]"
                       aria-hidden="true"
                     />
-                    <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">
-                        Phone
-                      </dt>
-                      <dd className="mt-1">
-                        <a
-                          href={COMPANY_INFO.phoneHref}
-                          className="font-mono font-medium tabular-nums text-white hover:text-[#22D3EE] transition-colors"
-                        >
-                          {COMPANY_INFO.phone}
-                        </a>
-                      </dd>
-                    </div>
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">
+                      Phone
+                    </dt>
+                    <dd className="mt-1">
+                      <a
+                        href={COMPANY_INFO.phoneHref}
+                        className="font-mono font-medium tabular-nums text-white hover:text-[#22D3EE] transition-colors"
+                      >
+                        {COMPANY_INFO.phone}
+                      </a>
+                    </dd>
                   </div>
 
-                  <div className="flex items-start gap-4 py-5">
+                  <div className="grid grid-cols-[auto_1fr] items-start gap-x-4 py-5">
                     <MapPin
-                      className="mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]"
+                      className="row-span-2 mt-0.5 h-4 w-4 shrink-0 text-[#22D3EE]"
                       aria-hidden="true"
                     />
-                    <div>
-                      <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">
-                        Office Address
-                      </dt>
-                      <dd className="mt-1 leading-relaxed text-slate-300">
-                        {COMPANY_INFO.address}
-                      </dd>
-                    </div>
+                    <dt className="font-mono text-[10px] uppercase tracking-[0.2em] text-slate-400">
+                      Office Address
+                    </dt>
+                    <dd className="mt-1 leading-relaxed text-slate-300">
+                      {COMPANY_INFO.address}
+                    </dd>
                   </div>
                 </dl>
               </div>

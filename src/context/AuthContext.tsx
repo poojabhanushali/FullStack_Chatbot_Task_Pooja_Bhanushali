@@ -9,11 +9,10 @@ import {
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, logOut, signInWithGoogle } from '../lib/firebase.ts';
 import {
-  ApiError,
   completeAdminLogin,
   fetchAuthProfile,
-  notifyServerLogout,
-} from '../services/api.ts';
+} from '../services/adminApi.ts';
+import { ApiError, notifyServerLogout } from '../services/api.ts';
 import type { AccountProfile } from '../types/index.ts';
 
 interface AuthContextValue {

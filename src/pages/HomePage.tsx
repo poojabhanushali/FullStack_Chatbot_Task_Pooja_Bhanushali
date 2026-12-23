@@ -486,7 +486,7 @@ export function HomePage() {
                     exit={{ opacity: 0, y: -8 }}
                     transition={{ duration: 0.24, ease: CINEMATIC_EASE }}
                   >
-                    <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
                       Recommended for: {activeTrack.audience}
                     </p>
                     <ul className="mt-4 space-y-2 text-sm text-slate-700 dark:text-slate-200">
@@ -579,7 +579,7 @@ export function HomePage() {
                     className={`font-mono text-xs tabular-nums ${
                       active
                         ? 'text-[#0B5FFF] dark:text-[#22D3EE]'
-                        : 'text-slate-400 dark:text-slate-500'
+                        : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     {item.step}
