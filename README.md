@@ -4,7 +4,6 @@ Full-stack web application built for the **IPAGE Group — Full Stack Developer 
 
 The platform pairs an original DroneTV business website with a guided, rule-based support assistant, validated enquiry collection, a RESTful Express.js backend, persistent **Cloud SQL for PostgreSQL** storage via **Drizzle ORM**, and a protected **Admin Enquiry Dashboard**.
 
-> Recommended GitHub repository name: `FullStack_Chatbot_Task_FirstName_LastName`
 
 ## Architecture
 
