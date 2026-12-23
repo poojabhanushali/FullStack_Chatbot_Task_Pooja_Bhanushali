@@ -1,0 +1,6 @@
+{
+  "name": "DroneTV AI Support & Lead Assistant",
+  "description": "Business website, rule-based support assistant, enquiry management REST API, and admin dashboard for DroneTV India's drone, GIS, AI, and robotics ecosystem.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
